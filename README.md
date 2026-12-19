@@ -1,10 +1,35 @@
-# E-commerce API & Operations Automation
+# CommerceFlow — E-commerce Operations Reporting
 
-## Live Demo
+**Independent portfolio project by Ming-Hong Wei (魏名宏).**  
+DEMO / SYNTHETIC DATA. All customers, orders, and revenue are fictional.
+
+## Business summary
+
+Operations and finance teams often rebuild the same sales report by hand: pull product data, clean order records, add up revenue, then paste the result into a spreadsheet. That process is slow, easy to get wrong, and hard to audit when two people produce two different totals.
+
+CommerceFlow automates that reporting loop. It collects public product data, builds a consistent set of fictional orders, calculates sales with exact money arithmetic, and produces downloadable reports that can also be synchronized to Google Sheets. A hiring manager, operations lead, or client stakeholder can open the dashboard and see the same KPIs, filters, and exports that an engineering team would trust.
+
+**Who benefits**
+
+- Operations and finance reviewers who need one set of sales numbers across dashboards, spreadsheets, and exports.
+- Client-facing and growth teams who need to explain revenue, refunds, and product performance without waiting on a custom extract.
+- Engineering teams who need validated APIs, reproducible calculations, and tests before a report is treated as official.
+
+**Verified results**
+
+- Offline baseline: 240 synthetic orders, 186 recognized orders, **USD 43,204.59** recognized sales, AOV **USD 232.28**, **1,142** units.
+- Money is stored as integer USD cents, so totals reconcile without floating-point drift.
+- CSV and Excel exports neutralize spreadsheet formula injection.
+- On 2026-10-23, two authorized Google Sheets synchronizations and full API read-back matched every cell, kept 240 unique orders, and produced zero duplicates.
+- The automated test suite covers generation, money rules, API failures, exports, Sheets sync, and the dashboard workspaces.
+
+This project is a demonstration of API integration, data automation, and reporting controls. It is not a live store, a client engagement, or measured business performance.
+
+## Live demo
 
 **[Open the Live Streamlit Demo →](https://ecommerce-api-automation.streamlit.app/)**
 
-Note: This demo is hosted on Streamlit Community Cloud and may take a moment to wake up after a period of inactivity.
+The demo is hosted on Streamlit Community Cloud and may take a moment to wake after inactivity. No account, API key, or Google login is required.
 
 1. Start on **Overview** to review sales KPIs, trends, and recent orders.
 2. Adjust sidebar date, status, or order-ID filters (expand the sidebar on mobile).
@@ -12,17 +37,10 @@ Note: This demo is hosted on Streamlit Community Cloud and may take a moment to 
 4. Visit **Report Export** to download the current selection as CSV, JSON, or Excel.
 5. Optionally select **API Connection / Data Source → Fetch products from DummyJSON** to try the public product API. Offline mode works without this step.
 
-No account, API key, or Google login is required. All customers, orders, and revenue are synthetic. **Google Sheets Integration** previews a report only; authorized synchronization runs separately through the CLI. No scheduled jobs are enabled.
+**Google Sheets Integration** previews a report only. Authorized synchronization runs separately through the CLI. No scheduled jobs are enabled.
 
-## Project Overview
-
-CommerceFlow — E-commerce API Automation & Sales Dashboard.
-
-A working Python portfolio application that connects a public product API to normalized commerce data, reproducible sales analytics, and downloadable business reports. Built for demonstrating REST integration, data validation, monetary arithmetic, reporting, and Streamlit UI development.
-
-**Independent portfolio project. DEMO / SYNTHETIC DATA. No real client engagement, customer records, transactions, or actual revenue.**
-
-- GitHub repository: https://github.com/minghong777/ecommerce-api-automation
+- Source: https://github.com/minghong777/ecommerce-api-automation
+- Case study: [PORTFOLIO.md](PORTFOLIO.md)
 
 ## Screenshots
 
@@ -47,34 +65,34 @@ A working Python portfolio application that connects a public product API to nor
 
 [Verified Google Sheets API read-back](docs/portfolio/screenshots/06-google-sheets-verification.png) · [Demo walkthrough](docs/DEMO.md)
 
-## Key Features
+## Key features
 
 - **Overview:** source disclosure, four KPIs, daily trend, top products, recent orders.
 - **API Connection / Data Source:** explicit fetch, product preview, record count, actual UTC retrieval time, errors, offline switch.
 - **Orders Explorer:** shared ID search/date/status filters, normalized orders and purchase-time line-item details.
 - **Sales Analytics:** revenue trend, status breakdown, product performance, financial reconciliation.
 - **Report Export:** in-memory CSV, JSON, and styled Excel workbook with Summary, Orders, OrderItems, TopProducts sheets.
-- **Google Sheets Integration:** credential status and filtered dry-run preview, with trusted CLI synchronization. The legacy Integrations route explains how to activate external scheduling; no jobs run until you configure them.
+- **Google Sheets Integration:** credential status and filtered dry-run preview, with trusted CLI synchronization. Scheduling examples stay inactive until they are configured on a trusted machine.
 
-The public web entrypoint refuses a credentialed environment; keep Google service-account keys exclusively in a separate private CLI process. The public app needs no Google Secrets or spreadsheet destination.
+The public web entrypoint refuses a credentialed environment. Keep Google service-account keys exclusively in a separate private CLI process. The public app needs no Google Secrets or spreadsheet destination.
 
-The sidebar date range (inclusive UTC dates), status selection, and case-insensitive order-ID substring search apply to all KPIs, charts, tables, and exports. Selecting no statuses gives an empty result, not an implicit “all.” The API catalog preview is intentionally independent of order filters.
+The sidebar date range (inclusive UTC dates), status selection, and case-insensitive order-ID substring search apply to all KPIs, charts, tables, and exports. Selecting no statuses gives an empty result. The API catalog preview is intentionally independent of order filters.
 
-## Example Use Cases
+## Example use cases
 
 - **Review sales consistently:** apply shared filters across KPIs, charts, orders, and exports.
 - **Investigate orders:** search an order ID and inspect its status and purchase-time line items.
 - **Prepare recurring reports:** export a filtered workbook with summary, orders, line items, and product performance, or use CSV/JSON for downstream processing.
 - **Explore API integration:** fetch public product metadata and review source status before exploring the generated synthetic reports.
-- **Preview Google Sheets reporting:** inspect the public report preview, then follow the separate CLI setup for authorized synchronization. Scheduling examples require additional configuration.
+- **Preview Google Sheets reporting:** inspect the public report preview, then follow the separate CLI setup for authorized synchronization.
 
-These examples use fictional commerce data and do not represent a live store or measured client results.
+These examples use fictional commerce data.
 
-## Technologies Used
+## Technologies used
 
 Python 3.11+ (3.12 tested), Streamlit >=1.66.1, httpx, pandas, Plotly, openpyxl, pytest. The dashboard and CLI dry-run need no API keys, paid services, or credentials. Optional Google Sheets writes use `google-auth` service-account authentication configured outside the repository. Optional Playwright is used for browser verification only.
 
-## How to Run Locally
+## How to run locally
 
 ```bash
 git clone https://github.com/minghong777/ecommerce-api-automation.git
@@ -126,7 +144,8 @@ src/sheets_auth.py     Protected service-account loading and token refresh
 examples/              Inactive cron and GitHub Actions scheduling templates
 assets/products.json   Offline fictional catalog
 scripts/browser_check.py Optional browser verification and screenshots
-tests/test_core.py     Unit, HTTP mock, export, and Streamlit tests
+tests/                 Unit, HTTP mock, export, Sheets, and Streamlit tests
+.github/workflows/ci.yml  Install dependencies and run pytest on push and pull request
 ```
 
 ### Normalized schema
@@ -182,7 +201,7 @@ Purchase-time prices are preserved independently of the product catalog. For pro
 .venv/bin/python -m pytest -q
 ```
 
-Tests cover deterministic generation, offline fixtures, referential integrity, integer currency and rounding, refund/cancellation policies, filters, reconciliation, exact exports, empty exports, formula injection, mocked API retries/errors/pagination, and Streamlit workspaces. Phase 3 adds mocked Google Sheets/authentication tests and standalone CLI verification.
+GitHub Actions runs the same pytest suite on every push and pull request. Tests cover deterministic generation, offline fixtures, referential integrity, integer currency and rounding, refund/cancellation policies, filters, reconciliation, exact exports, empty exports, formula injection, mocked API retries/errors/pagination, Google Sheets synchronization, and Streamlit workspaces.
 
 Optional real-browser verification (with app running on port 8502 and Google Chrome installed):
 
@@ -197,11 +216,9 @@ This checks desktop navigation, actual downloads, filtered JSON export, and a 39
 
 Synthetic data cannot establish actual business performance. Refunds have no separate refund timestamps, so this demo is a current-status view grouped by original order date, not period cash flow. There are no partial refunds, tax, FX, inventory updates, real checkout, persistent storage, logins, or an installed background scheduler. Google Sheets writes require your own authorization. Real writes and full read-back verification were completed on a dedicated test spreadsheet on 2026-10-23; credentials and destination identifiers are excluded from this repository. Catalog changes on the public service may change generated results. Network latency can trigger bounded retries; offline mode remains fully usable. The source is published on GitHub, and the public demo is available through the Live Streamlit Demo link above.
 
-## Phase 3: Google Sheets and scheduled automation
+## Google Sheets and scheduled automation
 
-Implemented: standalone CLI, configurable dedicated worksheets, service-account
-credentials, idempotent atomic report snapshots, credential-free dry-run, protected
-public integration preview, and inactive cron / GitHub Actions examples.
+Implemented: standalone CLI, configurable dedicated worksheets, service-account credentials, idempotent atomic report snapshots, credential-free dry-run, protected public integration preview, and inactive cron / GitHub Actions examples.
 
 ```bash
 .venv/bin/python -m src.automation --help
@@ -209,26 +226,18 @@ public integration preview, and inactive cron / GitHub Actions examples.
 .venv/bin/python -m src.automation --export-dir artifacts/automation
 ```
 
-**Before real synchronization, read [Phase 3 setup and synchronization strategy](docs/PHASE3.md).**
-That guide covers Google authorization, protected credentials, exact command
-examples, data replacement semantics, retry/unknown-outcome behavior, scheduling,
-exit codes, and hosting limitations. Dry-run performs no Google requests and is
-not proof of remote access. Real Google writes have been verified separately; no scheduler has been activated. Existing unmanaged worksheet data is always refused.
+**Before real synchronization, read [Phase 3 setup and synchronization strategy](docs/PHASE3.md).** That guide covers Google authorization, protected credentials, exact command examples, data replacement semantics, retry/unknown-outcome behavior, scheduling, exit codes, and hosting limitations. Dry-run performs no Google requests and is not proof of remote access. Real Google writes have been verified separately; no scheduler has been activated. Existing unmanaged worksheet data is always refused.
 
 ## Verified delivery
 
-On 2026-10-23, two real Google Sheets synchronizations and complete API read-back
-checks succeeded. These are historical results, not a live connection indicator. Both snapshots contained 19 summary data rows, 240 orders with
-240 unique IDs, and 12 product-sales rows. All cells matched the expected offline
-report. Recognized synthetic sales reconciled to USD 43,204.59; zero duplicate
-orders appeared after the second run. The existing unrelated worksheet was retained.
+On 2026-10-23, two real Google Sheets synchronizations and complete API read-back checks succeeded. These are historical results, not a live connection indicator. Both snapshots contained 19 summary data rows, 240 orders with 240 unique IDs, and 12 product-sales rows. All cells matched the expected offline report. Recognized synthetic sales reconciled to USD 43,204.59; zero duplicate orders appeared after the second run. The existing unrelated worksheet was retained.
 
 - [Sanitized real API evidence](docs/portfolio/sheets-verification.json)
 - [Full validation history](VALIDATION.md)
+- [Job-application case study](PORTFOLIO.md)
 - [Reproducible demo walkthrough](docs/DEMO.md)
-- [Upwork title, role, description, skills, and captions](PORTFOLIO.md)
 - [Portfolio screenshots](docs/portfolio/screenshots/)
-- [Publication preparation](docs/DEPLOYMENT.md)
+- [Public demo hosting notes](docs/DEPLOYMENT.md)
 
 Read all actual managed target values back without writing:
 
@@ -236,28 +245,10 @@ Read all actual managed target values back without writing:
 .venv/bin/python scripts/verify_sheets.py --evidence artifacts/readback.json
 ```
 
-This command requires your securely configured environment. It fails if any cell,
-row count, order ID, or financial reconciliation differs from the expected offline
-report. The generated evidence excludes spreadsheet IDs and account credentials.
-Historical evidence is dated; it does not assert permanent or current access.
+This command requires your securely configured environment. It fails if any cell, row count, order ID, or financial reconciliation differs from the expected offline report. The generated evidence excludes spreadsheet IDs and account credentials. Historical evidence is dated; it does not assert permanent or current access.
 
-The owner authorized publication of the final-review updates on 2026-10-25.
-The GitHub repository contains the reviewed source, documentation, and images.
-The owner-provided public Streamlit URL was verified on 2026-10-26. Further cloud
-configuration changes and scheduler activation require separate approval; no scheduling is enabled.
+The public Streamlit demo is https://ecommerce-api-automation.streamlit.app/. Further cloud configuration changes and scheduler activation require separate approval; no scheduling is enabled. Never substitute a private spreadsheet URL for the public demo link.
 
+## License
 
-## Final public-demo review
-
-See [deployment preparation](docs/DEPLOYMENT.md) for the exact repository, `main`
-branch, `app.py` entrypoint, Python 3.12 setting, and the requirement to leave Cloud
-Secrets empty. The current Streamlit minimum is the locally tested 1.66.1; older
-1.45 releases do not support the layout arguments used here. Root requirements
-were installed in a fresh environment during review. App fixtures and modules
-resolve from the source directory, not a developer-specific absolute path.
-
-The browser checker accepts `--url` for a trusted test server and exercises all
-seven workspaces on desktop and 390-pixel mobile layouts, including real downloads.
-The Sheets screenshot is explicitly labelled historical. The public demo is
-https://ecommerce-api-automation.streamlit.app/; never substitute a private
-spreadsheet URL for the public demo link.
+MIT. See [LICENSE](LICENSE).

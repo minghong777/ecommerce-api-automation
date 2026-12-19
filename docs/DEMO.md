@@ -3,6 +3,10 @@
 All order/customer/revenue data is fictional. Live product metadata comes from
 DummyJSON; the bundled catalog is explicitly authored fictional data.
 
+A public demo is available at https://ecommerce-api-automation.streamlit.app/.
+It may take a moment to wake after inactivity. The walkthrough below uses a local
+server so the baseline figures stay reproducible.
+
 ## Dashboard walkthrough (no Google credentials required)
 
 1. Start `.venv/bin/python -m streamlit run app.py --server.port 8502` from the project root.

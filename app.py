@@ -74,7 +74,7 @@ def products_chart():
 
 st.sidebar.title('CommerceFlow')
 st.sidebar.caption('API automation & sales analytics')
-page = st.sidebar.radio('Workspace', ['Overview', 'API Connection / Data Source', 'Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration', 'Integrations (Coming Soon)'])
+page = st.sidebar.radio('Workspace', ['Overview', 'API Connection / Data Source', 'Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration'])
 st.sidebar.divider()
 source = st.session_state.get('source', 'Bundled fictional products · offline')
 products = st.session_state.get('products', offline_products())
@@ -198,10 +198,5 @@ elif page == 'Google Sheets Integration':
         st.error(str(error))
     st.code('.venv/bin/python -m src.automation --dry-run', language='bash')
     st.caption('Synchronization replaces the complete report snapshot in dedicated app-owned tabs, requires explicit replacement consent on reruns, and refuses existing unmanaged tabs. See README for authorization and scheduling.')
-else:
-    st.subheader('Automation roadmap')
-    st.write('Google Sheets synchronization and a standalone CLI are implemented. No scheduler has been installed or enabled.')
-    st.markdown('1. Configure your service account locally and review the dry-run.\n2. Authorize dedicated report tabs with the CLI.\n3. Install a cron or GitHub Actions schedule after reviewing the provided examples.')
-    st.caption('This public demo requires no credentials, paid APIs, or authentication.')
 st.divider()
 st.caption('Independent portfolio demonstration · DEMO / SYNTHETIC DATA · No real customer records or client engagement')

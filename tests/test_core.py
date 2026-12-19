@@ -179,7 +179,7 @@ def test_streamlit_offline_pages():
     app = AppTest.from_file(ROOT / 'app.py').run(timeout=30)
     assert not app.exception
     assert len(app.metric) == 4
-    for page in ['Orders Explorer', 'Sales Analytics', 'Report Export', 'Integrations (Coming Soon)', 'API Connection / Data Source']:
+    for page in ['Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration', 'API Connection / Data Source']:
         app.sidebar.radio[0].set_value(page).run(timeout=30)
         assert not app.exception, page
     app.sidebar.multiselect[0].set_value([]).run()

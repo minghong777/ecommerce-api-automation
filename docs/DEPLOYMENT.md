@@ -1,9 +1,10 @@
-# Streamlit Community Cloud deployment preparation
+# Streamlit Community Cloud hosting notes
 
-**Status:** prepared and locally tested, not publicly deployed. The source repository
-already exists at https://github.com/minghong777/ecommerce-api-automation. The owner
-authorized publication of the final-review updates on 2026-10-25. Public app deployment
-requires separate approval. No scheduler has been activated.
+**Status:** publicly deployed at https://ecommerce-api-automation.streamlit.app/.
+The source repository is https://github.com/minghong777/ecommerce-api-automation.
+The Community Cloud app may sleep after inactivity and can be woken from the
+public URL. No scheduler has been activated. Google credentials and the private
+spreadsheet destination are not configured in the public app.
 
 ## Exact deployment configuration
 
@@ -18,7 +19,7 @@ requires separate approval. No scheduler has been activated.
 | Secrets | **Leave empty** |
 | Google credentials | **Do not configure in the public app** |
 | Spreadsheet ID / private URL | **Do not configure in the public app** |
-| Optional subdomain | Choose an available name only after approval |
+| Public URL | https://ecommerce-api-automation.streamlit.app/ |
 
 Streamlit >=1.66.1 is required by the current layout API usage. The earlier lower
 bound 1.45 allowed unsupported `width='stretch'` calls and has been corrected.
@@ -54,30 +55,25 @@ Run from the project root:
 .venv/bin/python scripts/browser_check.py --url http://127.0.0.1:8502
 ```
 
-The final review also installs root requirements in a fresh Python 3.12 virtual
-environment and starts a relocated source copy from another working directory.
-This checks portability, offline startup, desktop/mobile pages, and downloads
-without using a developer's credential environment. See VALIDATION.md for results.
+GitHub Actions also installs root requirements and runs pytest on push and pull
+request. See VALIDATION.md for dated results.
 
-## Manual website steps after explicit publication approval
+## Redeploying or reviewing the public app
 
-1. Sign in to https://share.streamlit.io using your own account. If prompted,
-   authorize the GitHub connection for the intended repository only.
-2. Click **Create app**, then **Yup, I have an app** if that prompt appears.
-3. Enter the repository, branch, and entrypoint from the table above.
-4. Open **Advanced settings**, select Python **3.12**, and leave **Secrets empty**.
-   Do not paste service-account JSON, a private key, or spreadsheet configuration.
-5. Review the chosen public URL and click **Deploy** only once deployment is approved.
-6. Open the resulting URL in a private/incognito window. Verify the seven pages,
-   offline data, mobile layout, and CSV/JSON/Excel downloads without signing in to Google.
-7. Confirm the Sheets page is preview-only. Update README and PORTFOLIO.md with the
-   real public URL only after the deployed app passes these checks.
+1. Sign in to https://share.streamlit.io using the owner account.
+2. Confirm the repository, branch, and entrypoint from the table above.
+3. Keep **Secrets empty**. Do not paste service-account JSON, a private key, or
+   spreadsheet configuration.
+4. Open https://ecommerce-api-automation.streamlit.app/ in a private/incognito
+   window. If the Community Cloud sleep screen appears, wake the app.
+5. Verify the six workspaces, offline data, mobile layout, and CSV/JSON/Excel
+   downloads without signing in to Google.
+6. Confirm the Sheets page is preview-only.
 
-These are website login/authorization steps; no new Google Cloud project, service
-account, Google OAuth consent, or paid resource is required for the public demo.
-The actual cloud build and live URL cannot be verified until deployment is approved.
+These hosting steps need no new Google Cloud project, service account, Google
+OAuth consent, or paid resource for the public demo.
 
-Official references, checked during final review:
+Official references:
 
 - [Community Cloud deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
 - [Dependency installation](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies)
@@ -85,11 +81,9 @@ Official references, checked during final review:
 
 ## Release and scheduling boundary
 
-Review `git status`, the complete diff, tracked files, ignore rules, screenshots,
-and secret scan before any future push. The owner confirmed the existing public
-repository name and scope for this update on 2026-10-25. This authorization does
-not include public app deployment or Google Cloud configuration changes.
-
-Scheduling templates remain inactive under `examples/`, outside
-`.github/workflows/`. Cron and a private Sheets job are not part of the public
-Streamlit deployment. See PHASE3.md for separately authorized private automation.
+The public GitHub repository and Streamlit demo are available for portfolio
+review. Scheduling templates remain inactive under `examples/`, outside the
+Sheets-sync workflow path. `.github/workflows/ci.yml` runs tests only; it does
+not synchronize Google Sheets. Cron and a private Sheets job are not part of the
+public Streamlit deployment. See PHASE3.md for separately authorized private
+automation.
