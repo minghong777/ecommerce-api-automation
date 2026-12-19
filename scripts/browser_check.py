@@ -22,7 +22,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(800)
     page.screenshot(path=str(OUT / '01-overview.png'))
     assert page.locator('[data-testid=stException]').count() == 0
-    for name in ['API Connection / Data Source', 'Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration', 'Integrations (Coming Soon)']:
+    for name in ['API Connection / Data Source', 'Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration']:
         page.get_by_text(name, exact=True).first.click()
         page.get_by_role('heading', name=name, exact=True).wait_for()
         page.wait_for_timeout(500)

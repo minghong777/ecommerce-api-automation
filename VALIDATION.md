@@ -5,12 +5,13 @@
 This is a chronological audit log. Results below describe the code and external
 services **at the time of each check**, not current connectivity. The Phase 1/2
 and initial mocked Phase 3 sections are historical and superseded by the authorized
-live verification and publication sections. The final-review section records local preparation at that time. A subsequent
-authorized publication section records the 2026-10-25 update; the app remains undeployed.
+live verification and publication sections. Later sections record publication,
+the public Streamlit demo, and subsequent repository updates.
 
 - Google Sheets evidence: historical authorized test on 2026-10-23; not live status.
 - Existing public GitHub repository: https://github.com/minghong777/ecommerce-api-automation
-- Streamlit public deployment: not performed; no scheduler enabled.
+- Public Streamlit demo: https://ecommerce-api-automation.streamlit.app/
+  (Community Cloud; may sleep after inactivity). No scheduler enabled.
 - The original unrelated worksheet was retained during the historical sync.
 
 ## Historical Phase 1/2 verification
@@ -231,8 +232,8 @@ evidence, not the Google Sheets editor or a fake connectivity mockup.
 
 ### Delivery and publication boundary
 
-English README, demo walkthrough, publication preparation, and Upwork copy are
-prepared. Upwork description: 536 characters; five skills. Portfolio assets include
+English README, demo walkthrough, publication preparation, and portfolio copy are
+prepared. Portfolio assets include
 six images, sanitized Sheets evidence, and captions. Existing source files contain
 no credential JSON, private keys, access tokens, or target spreadsheet ID. Ignore
 rules exclude credentials, secret configurations, runtime exports, and artifacts.
@@ -319,8 +320,8 @@ access the real service-account key or Google Sheets.
 All six portfolio images were visually reviewed against their app/report sources.
 The other five original app/evidence data sets remain reproducible from the
 bundled catalog or their dated API capture; a static screenshot is not a live API
-availability claim. Upwork copy is now 512 characters with five skills, a complete
-image order, captions, a source link, and truthful live-demo placement guidance.
+availability claim. Portfolio copy included a complete image order, captions, a
+source link, and live-demo placement guidance current at that review.
 
 ### Security and publication boundary
 
@@ -356,9 +357,53 @@ application/tests, deployment instructions, historical evidence labels, and imag
 updates. No feature code changed after this successful test run.
 
 The update includes the public credential guard, tested Streamlit dependency
-minimum, all-page mobile browser checks, updated README and Upwork copy, Community
+minimum, all-page mobile browser checks, updated README and portfolio copy, Community
 Cloud instructions, and the reviewed historical-verification/analytics screenshots.
 Historical Google Sheets evidence JSON is unchanged. No actual Google API write,
 credential modification, Cloud configuration change, workflow activation, or
-scheduled job is part of this publication. Secrets must remain empty for any
-future public Streamlit deployment.
+scheduled job is part of this publication. Secrets must remain empty for the
+public Streamlit deployment.
+
+---
+
+## Public Streamlit demo — 2026-10-26
+
+The owner provided a public Streamlit Community Cloud URL after the 2026-10-25
+source publication. README was updated to link
+https://ecommerce-api-automation.streamlit.app/. The owner-provided URL was
+recorded as verified on that date. No scheduler was enabled. Google credentials
+and the private spreadsheet destination remained excluded from the public app.
+
+---
+
+## Job-application portfolio polish — 2026-12-19
+
+Documentation was reframed for job applications. The unfinished
+**Integrations (Coming Soon)** workspace was removed. Hard-coded personal machine
+paths in the cron example were replaced with `/path/to/...` placeholders. An MIT
+license and a GitHub Actions pytest workflow were added.
+
+Public demo check on 2026-12-19: https://ecommerce-api-automation.streamlit.app/
+returned the Streamlit Community Cloud sleep screen (`This app has gone to sleep
+due to inactivity`). That confirms the app is deployed and idle, not missing.
+The public demo continues to serve `main` until a later deploy picks up this
+branch.
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Result: **96 passed**.
+
+```bash
+.venv/bin/python scripts/browser_check.py --url http://127.0.0.1:8502
+```
+
+Result: **passed**. Desktop and 390-pixel mobile checks covered all six remaining
+workspaces. CSV, JSON, and Excel downloads succeeded. Filtering to `DEMO-00001`
+produced a JSON export with exactly one order.
+
+Portfolio screenshots were recaptured from the local app after the workspace
+change. The Google Sheets image remains a labelled rendering of the 2026-10-23
+read-back evidence. No Google write, credential change, or scheduler activation
+was part of this update.

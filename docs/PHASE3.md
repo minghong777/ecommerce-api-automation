@@ -169,8 +169,8 @@ that configuration means permission verification or a successful synchronization
 For an unauthenticated public demo, writes are intentionally available only in the
 trusted standalone CLI. There is no credential entry, upload, remote write button,
 or secret-bearing cache. Existing dashboard pages, offline mode, and downloads
-remain available without credentials. The legacy Integrations (Coming Soon) route
-is retained as a scheduling roadmap and does not falsely claim that jobs run.
+remain available without credentials. Scheduling examples stay inactive until
+they are reviewed and installed on a trusted machine.
 
 ## Schedule independently of Streamlit
 
@@ -206,8 +206,7 @@ into your crontab by this implementation.
    real-time scheduling guarantee. Concurrency prevents overlapping runs of this
    workflow. Do not also target the same sheets from cron.
 
-Do not inject credentials into untrusted pull-request jobs. Real Sheets writes were explicitly authorized and verified. GitHub source publication was authorized separately. No application deployment,
-secret creation, workflow activation, or cron installation has been performed. [GitHub scheduling documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Do not inject credentials into untrusted pull-request jobs. Real Sheets writes were explicitly authorized and verified. GitHub source publication and the public Streamlit demo were authorized separately. The repository CI workflow runs tests only. No Sheets secret creation, scheduled Sheets workflow activation, or cron installation has been performed. [GitHub scheduling documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 
 
 ## Read-back verification
