@@ -40,10 +40,10 @@ The public demo is hosted on Streamlit Community Cloud and may take a moment to 
 
 ## Verified features
 
-- **Overview:** source disclosure, four KPIs, daily trend, top products, and recent orders.
-- **API Connection / Data Source:** explicit DummyJSON fetch, product preview, record count, UTC retrieval time, errors, and an offline switch. Failed fetches leave the active dataset unchanged. Successful fetches are cached for 15 minutes.
+- **Overview:** source disclosure, sales KPIs with period comparisons, refund and cancellation rates, a copyable client operations summary, daily trend, top products, and recent orders.
+- **API Connection / Data Source:** upload and map CSV/XLSX order files, download a sample CSV template, or explicitly fetch DummyJSON product metadata. Uploads support UTF-8, UTF-8-SIG, Big5, and Latin-1 CSV, are capped at 10 MB and 5,000 rows, and become the active dataset across all workspaces. A reset returns to the demo dataset. API fetches exclude vehicles, motorcycles, and men's/women's watches; failed fetches leave the active dataset unchanged.
 - **Orders Explorer:** shared order-ID search, inclusive UTC date range, and status filters, with normalized orders and purchase-time line items.
-- **Sales Analytics:** revenue trend, status breakdown, product performance, and financial reconciliation.
+- **Sales Analytics:** revenue trend, status breakdown, product and category performance, customer segments, and financial reconciliation.
 - **Report Export:** in-memory CSV, JSON, and a styled Excel workbook with Summary, Orders, OrderItems, and TopProducts sheets.
 - **Google Sheets Integration:** credential status and filtered dry-run preview on the public app; trusted CLI synchronization for authorized writes. Scheduling examples stay inactive until configured on a trusted machine.
 - Shared sidebar filters apply to KPIs, charts, tables, and exports. Selecting no statuses gives an empty result. The API catalog preview is independent of order filters.
@@ -51,7 +51,7 @@ The public demo is hosted on Streamlit Community Cloud and may take a moment to 
 - CSV and Excel formula-injection protection for strings that start with `=`, `+`, `-`, or `@`, including leading whitespace.
 - Automated tests for generation, money rules, API failures, exports, Sheets sync, and dashboard workspaces.
 
-[DummyJSON products](https://dummyjson.com/docs/products) supplies public sample product metadata only (`id`, `title`, `category`, `price`). It does **not** supply dashboard orders or revenue. The bundled `assets/products.json` catalog is authored fictional data. A fixed seed (`20261022`) produces 240 synthetic orders, 40 fictional customers (`Demo Customer 001`, and so on), and purchase-time line items dated July–September 2026 UTC. Switching catalogs regenerates orders and can change revenue. A live catalog is capped at 500 records.
+[DummyJSON products](https://dummyjson.com/docs/products) supplies public sample product metadata only (`id`, `title`, `category`, `price`). It does **not** supply dashboard orders or revenue. The bundled `assets/products.json` catalog is authored fictional data. A fixed seed (`20261022`) produces 240 synthetic orders, 40 fictional customers (`Demo Customer 001`, and so on), and purchase-time line items dated October 1–December 20, 2026 UTC. Switching catalogs regenerates orders and can change revenue. A live catalog is capped at 500 raw records and excludes vehicle, motorcycle, and men's/women's watch categories.
 
 ## Verified results
 

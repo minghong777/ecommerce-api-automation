@@ -35,7 +35,7 @@ def report(data: Dataset, filters: Filters, provenance: str) -> dict:
     def converted(rows: list[dict]) -> list[dict]:
         return [{k: decimal_money(v) if k in MONEY_FIELDS else v for k, v in row.items()} for row in rows]
     return {
-        'metadata': {'disclosure': 'DEMO / SYNTHETIC DATA — independent portfolio project',
+        'metadata': {'disclosure': ('MERCHANT UPLOAD — user-provided data' if provenance.startswith('Merchant upload ·') else 'DEMO / SYNTHETIC DATA — independent portfolio project'),
                      'currency': 'USD', 'money_format': 'Decimal strings in USD', 'source': provenance,
                      'generated_at': datetime.now(timezone.utc).isoformat(),
                      'filters': {**asdict(filters), 'start': filters.start.isoformat(), 'end': filters.end.isoformat()},

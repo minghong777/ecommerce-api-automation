@@ -72,7 +72,8 @@ def test_allocation_reconciles():
     metrics = calculate(data)
     assert sum(p['net_revenue'] for p in top_products(data)) == metrics['net_sales'] - metrics['shipping_fees']
     assert sum(p['units_sold'] for p in top_products(data)) == metrics['units_sold']
-    assert sum(d['net_sales'] for d in daily_sales(data, FILTER)) == metrics['net_sales']
+    report_window = Filters(date(2026, 10, 1), date(2026, 12, 20))
+    assert sum(d['net_sales'] for d in daily_sales(data, report_window)) == metrics['net_sales']
 
 @pytest.mark.parametrize('change', ['duplicate_order', 'customer_fk', 'product_fk', 'quantity', 'price', 'status', 'date', 'discount', 'missing_items'])
 def test_validation(small, change):
@@ -178,7 +179,7 @@ def test_streamlit_offline_pages():
     from src.config import ROOT
     app = AppTest.from_file(ROOT / 'app.py').run(timeout=30)
     assert not app.exception
-    assert len(app.metric) == 4
+    assert len(app.metric) == 7
     for page in ['Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration', 'API Connection / Data Source']:
         app.sidebar.radio[0].set_value(page).run(timeout=30)
         assert not app.exception, page

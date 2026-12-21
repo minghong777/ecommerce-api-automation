@@ -109,3 +109,88 @@ def top_products(data: Dataset) -> list[dict]:
 
 def status_distribution(data: Dataset) -> list[dict]:
     return [{'status': status, 'orders': sum(o.status == status for o in data.orders)} for status in STATUSES]
+
+def _delta(current: int, prior: int) -> float:
+    return round((current - prior) * 100 / prior, 2) if prior else (100.0 if current else 0.0)
+
+def period_comparison(data: Dataset, filters: Filters) -> dict:
+    """Compare the selected window's recent half with its immediately preceding half."""
+    from datetime import timedelta
+    days = (filters.end - filters.start).days + 1
+    if days >= 60:
+        current_start, current_end = filters.end - timedelta(days=29), filters.end
+        prior_start, prior_end = current_start - timedelta(days=30), current_start - timedelta(days=1)
+    else:
+        half = days // 2
+        current_start = filters.start + timedelta(days=half)
+        current_end = filters.end
+        prior_start, prior_end = filters.start, current_start - timedelta(days=1)
+    def get(a, b):
+        return calculate(filter_dataset(data, Filters(a, b, filters.statuses, filters.search)))
+    current = get(current_start,current_end)
+    prior = get(prior_start,prior_end) if prior_start <= prior_end else calculate(Dataset(data.products,data.customers,(),()))
+    return {'current_start':current_start.isoformat(),'current_end':current_end.isoformat(),
+            'prior_start':prior_start.isoformat(),'prior_end':prior_end.isoformat(),
+            'sales_delta_pct':_delta(current['net_sales'],prior['net_sales']),
+            'paid_orders_delta_pct':_delta(current['paid_order_count'],prior['paid_order_count']),
+            'aov_delta_pct':_delta(current['average_order_value'],prior['average_order_value']),
+            'current':current,'prior':prior}
+
+def issue_rates(data: Dataset) -> dict:
+    n = len(data.orders)
+    refunded = sum(o.status == 'refunded' for o in data.orders)
+    cancelled = sum(o.status == 'cancelled' for o in data.orders)
+    return {'refund_rate': round(refunded*100/n,2) if n else 0.0,
+            'cancellation_rate': round(cancelled*100/n,2) if n else 0.0,
+            'issue_rate': round((refunded+cancelled)*100/n,2) if n else 0.0}
+
+def refund_rate(data: Dataset) -> float:
+    return issue_rates(data)['refund_rate']
+
+def cancellation_rate(data: Dataset) -> float:
+    return issue_rates(data)['cancellation_rate']
+
+def issue_rate(data: Dataset) -> float:
+    return issue_rates(data)['issue_rate']
+
+def category_breakdown(data: Dataset) -> list[dict]:
+    products = {p.product_id:p for p in data.products}; grouped = {}
+    for item in data.items: grouped.setdefault(item.order_id, []).append(item)
+    totals = {}
+    # Use the same largest-remainder discount allocation as the product report.
+    for product in top_products(data):
+        cat = product['category']
+        row = totals.setdefault(cat, {'category':cat,'net_revenue':0,'units_sold':0,'order_ids':set()})
+        row['net_revenue'] += product['net_revenue']; row['units_sold'] += product['units_sold']
+    for order in data.orders:
+        if order.status in PAID_STATUSES:
+            for item in grouped[order.order_id]:
+                totals[products[item.product_id].category]['order_ids'].add(order.order_id)
+    total = sum(x['net_revenue'] for x in totals.values())
+    return sorted(({'category':x['category'],'net_revenue':x['net_revenue'],'units_sold':x['units_sold'],
+                    'order_count':len(x['order_ids']),'share_pct':round(x['net_revenue']*100/total,2) if total else 0.0}
+                   for x in totals.values()), key=lambda x:(-x['net_revenue'],x['category']))
+
+def customer_segments(data: Dataset) -> list[dict]:
+    customers = {c.customer_id:c.display_name for c in data.customers}; counts={}; revenue={}
+    for row in order_rows(data):
+        if row['status'] in PAID_STATUSES:
+            key=row['customer_id']; counts[key]=counts.get(key,0)+1; revenue[key]=revenue.get(key,0)+row['net_sales']
+    total_orders=sum(counts.values()); total_revenue=sum(revenue.values())
+    result=[]
+    for label, ids in [('Repeat / VIP',{k for k,v in counts.items() if v>=2}),('One-Time buyers',{k for k,v in counts.items() if v==1})]:
+        n=sum(counts[k] for k in ids); rev=sum(revenue[k] for k in ids)
+        result.append({'segment':label,'customers':len(ids),'order_count':n,'revenue':rev,
+                       'order_share_pct':round(n*100/total_orders,2) if total_orders else 0.0,
+                       'revenue_share_pct':round(rev*100/total_revenue,2) if total_revenue else 0.0})
+    return result
+
+def executive_summary(data: Dataset, filters: Filters) -> str:
+    k=calculate(data); comp=period_comparison(data,filters); issues=issue_rates(data); cats=category_breakdown(data); prods=top_products(data)
+    topcat=cats[0]['category'] if cats else 'No category sales'; topprod=prods[0]['title'] if prods else 'No product sales'
+    ops='Review cancellation and refund drivers; prioritize follow-up on the leading category.' if issues['issue_rate'] else 'Maintain fulfillment pace and monitor the leading category for replenishment opportunities.'
+    return (f"**CommerceFlow Operations Summary · {filters.start} to {filters.end} UTC**\n\n"
+            f"Recognized sales: ${k['net_sales']/100:,.2f} ({comp['sales_delta_pct']:+.2f}% vs prior period) · "
+            f"Paid orders: {k['paid_order_count']} · AOV: ${k['average_order_value']/100:,.2f}\n"
+            f"Refund rate: {issues['refund_rate']:.2f}% · Cancellation rate: {issues['cancellation_rate']:.2f}%\n"
+            f"Top category: {topcat} · Top product: {topprod}\n\n**Operations note:** {ops}")

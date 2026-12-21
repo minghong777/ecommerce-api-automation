@@ -8,8 +8,10 @@ import streamlit as st
 from src.api_client import APIError, fetch_products
 from src.config import STATUSES
 from src.demo_data import generate_dataset, offline_products
-from src.metrics import Filters, calculate, daily_sales, filter_dataset, order_rows, status_distribution, top_products
+from src.metrics import Filters, calculate, daily_sales, filter_dataset, order_rows, status_distribution, top_products, period_comparison, issue_rates, category_breakdown, customer_segments, executive_summary
 from src.reports import export_csv, export_excel, export_json, report
+from src.upload import read_upload, detect_columns, dataset_from_frame, sample_csv
+from src.models import ValidationError
 
 st.set_page_config(page_title='CommerceFlow · Sales Dashboard', page_icon='🛍️', layout='wide')
 # This entrypoint is public and preview-only. Private Sheets jobs use the CLI.
@@ -77,8 +79,10 @@ st.sidebar.caption('API automation & sales analytics')
 page = st.sidebar.radio('Workspace', ['Overview', 'API Connection / Data Source', 'Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration'])
 st.sidebar.divider()
 source = st.session_state.get('source', 'Bundled fictional products · offline')
+is_upload = st.session_state.get('uploaded_dataset') is not None
+data_label = 'MERCHANT UPLOAD · SESSION ONLY' if is_upload else 'DEMO / SYNTHETIC DATA'
 products = st.session_state.get('products', offline_products())
-data = dataset(products)
+data = st.session_state.get('uploaded_dataset') or dataset(products)
 first = min(o.order_date.date() for o in data.orders)
 last = max(o.order_date.date() for o in data.orders)
 st.sidebar.subheader('Report filters')
@@ -94,35 +98,85 @@ filters = Filters(start, end, tuple(statuses), search)
 selected = filter_dataset(data, filters)
 kpis = calculate(selected)
 st.sidebar.caption(f'{len(selected.orders)} / {len(data.orders)} orders selected')
-st.sidebar.info('DEMO / SYNTHETIC DATA\n\nAll customers, orders, and revenue are fictional. Currency: USD.')
+if st.session_state.get('uploaded_dataset') is not None:
+    st.sidebar.success('Merchant upload is active')
+    if st.sidebar.button('Reset to demo dataset', width='stretch'):
+        st.session_state.pop('uploaded_dataset', None)
+        st.session_state.update(source='Bundled fictional products · offline', products=offline_products())
+        st.rerun()
+st.sidebar.info((data_label + '\n\nUploaded orders remain in this Streamlit session only. Currency: USD.') if is_upload else 'DEMO / SYNTHETIC DATA\n\nAll customers, orders, and revenue are fictional. Currency: USD.')
 st.markdown('<div class="hero"><div class="eyebrow">INDEPENDENT PORTFOLIO PROJECT</div><h1 style="color:white;font-size:2rem;margin:8px 0">E-commerce API Automation & Sales Dashboard</h1><p>From product API to normalized orders, reliable metrics, and ready-to-use reports.</p></div>', unsafe_allow_html=True)
-st.caption(f'DEMO / SYNTHETIC DATA · {source} · {start} → {end} UTC')
+st.caption(f'{data_label} · {source} · {start} → {end} UTC')
 st.header(page)
 if not selected.orders:
     st.info('No orders match the current filters. Charts and exports reflect the empty selection.')
 
 if page == 'Overview':
+    comp = period_comparison(selected, filters)
     cards = st.columns(4)
-    for card, label, value in zip(cards, ['Recognized sales', 'Paid orders', 'Average order value', 'Units sold'],
-                                  [dollars(kpis['net_sales']), str(kpis['paid_order_count']), dollars(kpis['average_order_value']), str(kpis['units_sold'])]):
-        card.metric(label, value)
+    cards[0].metric('Recognized sales', dollars(kpis['net_sales']), f"{comp['sales_delta_pct']:+.2f}% vs prior")
+    cards[1].metric('Paid orders', str(kpis['paid_order_count']), f"{comp['paid_orders_delta_pct']:+.2f}% vs prior")
+    cards[2].metric('Average order value', dollars(kpis['average_order_value']), f"{comp['aov_delta_pct']:+.2f}% vs prior")
+    cards[3].metric('Units sold', str(kpis['units_sold']))
     st.caption('Paid orders include paid, shipped, and completed. Recognized sales include shipping; pending, cancelled, and fully refunded orders contribute zero.')
+    issues = issue_rates(selected)
+    extra = st.columns(3)
+    extra[0].metric('Refund rate', f"{issues['refund_rate']:.2f}%")
+    extra[1].metric('Cancellation rate', f"{issues['cancellation_rate']:.2f}%")
+    extra[2].metric('Issue rate', f"{issues['issue_rate']:.2f}%")
+    st.subheader('Executive / Client Operations Summary')
+    st.text_area('Copyable stakeholder update', executive_summary(selected, filters), height=180, label_visibility='collapsed')
     left, right = st.columns([1.2, 1])
     with left: trend()
     with right: products_chart()
     st.subheader('Recent orders')
     st.dataframe(display_rows(sorted(order_rows(selected), key=lambda r: r['order_date'], reverse=True)[:10]), hide_index=True, width='stretch')
 elif page == 'API Connection / Data Source':
+    st.subheader('Use your own orders')
+    st.write('Upload CSV or Excel orders to make that dataset active across the whole workspace. Currency amounts are interpreted as USD.')
+    st.download_button('Download sample CSV template', sample_csv(), 'commerceflow_orders_template.csv', 'text/csv', on_click='ignore')
+    uploaded = st.file_uploader('Upload orders file · CSV or XLSX · max 10 MB', type=['csv','xlsx'])
+    if uploaded is not None:
+        try:
+            frame = read_upload(uploaded.name, uploaded.getvalue())
+            if len(frame) > 5000: raise ValidationError('Upload exceeds the 5,000 row limit.')
+            guesses = detect_columns(frame.columns)
+            st.caption(f'{len(frame):,} rows detected. Confirm column mapping, then apply.')
+            fields = ('order_id','order_date','product','category','quantity','unit_price','line_total','status','customer')
+            labels = {'order_id':'Order ID','order_date':'Order Date','product':'Product / Title','category':'Category (optional)','quantity':'Quantity (optional)','unit_price':'Unit Price','line_total':'Line Total','status':'Order Status (optional)','customer':'Customer (optional)'}
+            options = [None] + list(frame.columns)
+            mapping = {}
+            cols = st.columns(3)
+            for index, field in enumerate(fields):
+                default = guesses.get(field)
+                ix = options.index(default) if default in options else 0
+                mapping[field] = cols[index % 3].selectbox(labels[field], options, index=ix, key='upload_map_'+field)
+            if st.button('Apply uploaded orders', type='primary'):
+                try:
+                    new_data = dataset_from_frame(frame, mapping)
+                    st.session_state.update(uploaded_dataset=new_data, products=new_data.products,
+                        source=f"Merchant upload · {uploaded.name}", source_notice=f'Loaded and validated {len(new_data.orders):,} orders.')
+                    st.rerun()
+                except ValidationError as error: st.error(str(error))
+        except ValidationError as error: st.error(str(error))
+    if st.session_state.get('uploaded_dataset') is not None:
+        st.success(f"Active upload: {len(data.orders):,} orders")
+        if st.button('Reset to demo dataset'):
+            st.session_state.pop('uploaded_dataset', None); st.session_state.update(source='Bundled fictional products · offline', products=offline_products()); st.rerun()
+    st.divider()
+    st.subheader('Product catalog source')
     st.write('Retrieve public product metadata from DummyJSON, then generate fictional commerce records. The API does not provide this dashboard’s orders or revenue.')
     a, b = st.columns(2)
     if a.button('Fetch products from DummyJSON', type='primary', width='stretch'):
         try:
             with st.spinner('Fetching validated, paginated products…'):
                 result = cached_products()
+            if not result.products:
+                raise APIError(f'All {result.excluded_count} fetched products were in excluded high-ticket categories. The current dataset is retained.')
             st.session_state.pop('last_fetch_error', None)
             st.session_state.update(products=result.products,
                 source='DummyJSON public product API + synthetic commerce',
-                fetch_info={'status': 'Success', 'timestamp': result.fetched_at.isoformat(), 'requests': result.requests, 'total': result.total},
+                fetch_info={'status': 'Success', 'timestamp': result.fetched_at.isoformat(), 'requests': result.requests, 'total': result.total, 'excluded': result.excluded_count},
                 source_notice=f'Loaded {len(result.products)} validated products.')
             st.rerun()
         except APIError as error:
@@ -139,7 +193,7 @@ elif page == 'API Connection / Data Source':
     st.write(f'**Active source:** {source}')
     st.metric('Active product records', len(products))
     if info:
-        st.caption(f'Last successful API request: {info["timestamp"]} · {info["requests"]} HTTP attempts · {info["total"]} available products. Responses cached for 15 minutes; at most 500 products loaded.')
+        st.caption(f'Last successful API request: {info["timestamp"]} · {info["requests"]} HTTP attempts · {len(products)} retail products loaded · {info["excluded"]} excluded from {info["total"]} raw catalog products. Responses cached for 15 minutes; at most 500 raw products are fetched.')
     else:
         st.caption('API request status: Not requested. Bundled fictional catalog is active.')
     if 'last_fetch_error' in st.session_state:
@@ -165,6 +219,20 @@ elif page == 'Sales Analytics':
     with b:
         st.subheader('Order status distribution')
         plot(px.bar(pd.DataFrame(status_distribution(selected)), x='status', y='orders'))
+    a, b = st.columns(2)
+    with a:
+        st.subheader('Category performance')
+        cats = category_breakdown(selected)
+        if cats:
+            cf = pd.DataFrame(cats); cf['USD'] = cf['net_revenue'] / 100
+            st.dataframe(display_rows(cats), hide_index=True, width='stretch')
+            plot(px.bar(cf, x='category', y='USD', labels={'USD':'Recognized merchandise revenue · USD'}))
+        else: st.info('No recognized category sales for this selection.')
+    with b:
+        st.subheader('Customer segments')
+        segments = customer_segments(selected)
+        for row in segments: row['revenue'] = dollars(row['revenue'])
+        st.dataframe(pd.DataFrame(segments), hide_index=True, width='stretch')
     st.subheader('Financial reconciliation · USD')
     st.dataframe(pd.DataFrame([{'Metric': key.replace('_', ' ').title(), 'Value': dollars(kpis[key])} for key in
                               ['gmv', 'paid_gmv', 'discounts', 'shipping_fees', 'refunds', 'cancelled_gmv', 'net_sales']]), hide_index=True, width='stretch')
@@ -193,10 +261,27 @@ elif page == 'Google Sheets Integration':
                            os.environ.get('GOOGLE_SHEETS_PRODUCTS_SHEET', 'CommerceFlow_TopProducts'))
     try:
         preview = build_plan(report(selected, filters, source), targets).preview()
-        st.json(preview)
+        c1,c2,c3,c4=st.columns(4)
+        c1.metric('Credential status', credential_status())
+        c2.metric('Target tabs', len(preview.get('worksheets', [])))
+        c3.metric('Snapshot orders', len(selected.orders))
+        c4.metric('Recognized sales', dollars(kpis['net_sales']))
+        st.caption('Write mode: Public Dry-Run Preview · no Google request or write is made from this page.')
+        tables = preview.get('worksheets', [])
+        if isinstance(tables, dict): tables = [{'tab':name, **value} for name,value in tables.items() if isinstance(value,dict)]
+        if isinstance(tables, list):
+            st.subheader('Sync preview')
+            for table in tables:
+                st.markdown(f"**{table.get('name','Target tab')}** · {table.get('data_rows', 0)} rows")
+                rows = table.get('preview', [])
+                if rows:
+                    headers = rows[0]
+                    st.dataframe(pd.DataFrame(rows[1:], columns=headers), hide_index=True, width='stretch')
+        with st.expander('Raw dry-run JSON payload'):
+            st.json(preview)
     except ValueError as error:
         st.error(str(error))
     st.code('.venv/bin/python -m src.automation --dry-run', language='bash')
     st.caption('Synchronization replaces the complete report snapshot in dedicated app-owned tabs, requires explicit replacement consent on reruns, and refuses existing unmanaged tabs. See README for authorization and scheduling.')
 st.divider()
-st.caption('Independent portfolio demonstration · DEMO / SYNTHETIC DATA · No real customer records or client engagement')
+st.caption(('Merchant-provided data · held in the current session only' if is_upload else 'Independent portfolio demonstration · DEMO / SYNTHETIC DATA · No real customer records or client engagement'))

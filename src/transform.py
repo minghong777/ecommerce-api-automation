@@ -1,6 +1,11 @@
 """Validate and minimize external product payloads before use."""
 from .models import Product, ValidationError, cents
-from .config import MAX_PRODUCTS
+from .config import EXCLUDED_API_CATEGORIES, MAX_PRODUCTS
+
+
+def is_retail_product(product: Product) -> bool:
+    """Keep ordinary consumer retail categories; reject listed high-ticket outliers."""
+    return product.category.strip().casefold() not in EXCLUDED_API_CATEGORIES
 
 
 def parse_products(payload: object) -> tuple[Product, ...]:

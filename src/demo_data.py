@@ -19,7 +19,7 @@ def generate_dataset(products: tuple[Product, ...] | None = None, *, seed: int =
     rng = random.Random(seed)
     customers = tuple(Customer(f'DEMO-C{i:03}', f'Demo Customer {i:03}') for i in range(1, 41))
     orders, items = [], []
-    start = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    start = datetime(2026, 10, 1, tzinfo=timezone.utc)
     for i in range(order_count):
         oid = f'DEMO-{i + 1:05}'
         subtotal = 0
@@ -33,7 +33,7 @@ def generate_dataset(products: tuple[Product, ...] | None = None, *, seed: int =
                              weights=(15, 20, 45, 8, 7, 5))[0]
         discount = (subtotal * rng.choice((0, 0, 5, 10, 15)) + 50) // 100
         orders.append(Order(oid, rng.choice(customers).customer_id,
-                            start + timedelta(days=rng.randrange(92), hours=rng.randrange(24), minutes=rng.randrange(60)),
+                            start + timedelta(days=rng.randrange(81), hours=rng.randrange(24), minutes=rng.randrange(60)),
                             status, 0 if subtotal >= 15000 else 599, discount))
     data = Dataset(catalog, customers, tuple(sorted(orders, key=lambda o: (o.order_date, o.order_id))), tuple(items))
     data.validate()
