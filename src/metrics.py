@@ -144,6 +144,37 @@ def issue_rates(data: Dataset) -> dict:
             'cancellation_rate': round(cancelled*100/n,2) if n else 0.0,
             'issue_rate': round((refunded+cancelled)*100/n,2) if n else 0.0}
 
+def key_takeaways(data: Dataset, filters: Filters) -> list[str]:
+    """Plain-language, deterministic highlights for the selected order window."""
+    comparison = period_comparison(data, filters)
+    rates = issue_rates(data)
+    categories, products = category_breakdown(data), top_products(data)
+    segments = customer_segments(data)
+    paid_orders = calculate(data)['paid_order_count']
+    repeat_orders = sum(o.status in PAID_STATUSES and
+                        sum(x.status in PAID_STATUSES and x.customer_id == o.customer_id for x in data.orders) >= 2
+                        for o in data.orders)
+    repeat_share = round(repeat_orders * 100 / paid_orders, 2) if paid_orders else 0.0
+    sales_change = comparison['sales_delta_pct']
+    if sales_change > 0: change = f"Recognized sales rose {sales_change:.2f}%"
+    elif sales_change < 0: change = f"Recognized sales fell {abs(sales_change):.2f}%"
+    else: change = 'Recognized sales were unchanged'
+    if comparison['prior_start'] <= comparison['prior_end']:
+        change += (f" in {comparison['current_start']} to {comparison['current_end']} compared with "
+                   f"{comparison['prior_start']} to {comparison['prior_end']}.")
+    else:
+        change += f" in {comparison['current_start']} to {comparison['current_end']} (no prior window to compare)."
+    result = [change]
+    if products:
+        leading = f" Leading category: {categories[0]['category'].title()}." if categories else ''
+        result.append(f"Best-selling product: {products[0]['title']}.{leading}")
+    else:
+        result.append('There were no recognized product or category sales in this selection.')
+    flag = ' Review product, delivery, or expectation issues.' if rates['refund_rate'] >= 5 or rates['cancellation_rate'] >= 10 else ''
+    result.append(f"Refund rate: {rates['refund_rate']:.2f}%; cancellation rate: {rates['cancellation_rate']:.2f}%.{flag}")
+    result.append(f"Repeat customers (2 or more paid orders) accounted for {repeat_share:.2f}% of paid orders in this selection.")
+    return result
+
 def refund_rate(data: Dataset) -> float:
     return issue_rates(data)['refund_rate']
 

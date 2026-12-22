@@ -11,19 +11,20 @@ from .config import MAX_ORDERS, MAX_UPLOAD_BYTES, STATUSES
 from .models import Customer, Dataset, Order, OrderItem, Product, ValidationError, cents
 
 ALIASES = {
-    'order_id': ('order id', 'order_id', 'order number', 'order', 'id'),
-    'order_date': ('order date', 'order_date', 'date', 'created at', 'created_at'),
-    'product': ('product', 'product title', 'title', 'item', 'product name'),
-    'category': ('category', 'product category'),
-    'quantity': ('quantity', 'qty', 'units'),
-    'unit_price': ('unit price', 'unit_price', 'price', 'unit amount'),
+    'order_id': ('order id', 'order_id', 'order number', 'order', 'id', '訂單編號', '訂單號碼', '訂單號', '訂單編號碼'),
+    'order_date': ('order date', 'order_date', 'date', 'created at', 'created_at', '訂單日期', '下單日期', '建立日期'),
+    'product': ('product', 'product title', 'title', 'item', 'product name', '商品', '商品名稱', '產品', '品名'),
+    'category': ('category', 'product category', '商品類別', '產品類別', '分類'),
+    'quantity': ('quantity', 'qty', 'units', '數量', '訂購數量'),
+    'unit_price': ('unit price', 'unit_price', 'price', 'unit amount', '單價', '商品單價'),
     'line_total': ('line total', 'line_total', 'total', 'amount', 'subtotal'),
-    'status': ('status', 'order status', 'order_status'),
-    'customer': ('customer', 'customer name', 'customer_id', 'buyer'),
+    'status': ('status', 'order status', 'order_status', '狀態', '訂單狀態'),
+    'customer': ('customer', 'customer name', 'customer_id', 'buyer', '客戶', '顧客', '客戶名稱', '買家'),
 }
 
 def _norm(value: object) -> str:
-    return re.sub(r'[^a-z0-9]+', ' ', str(value).casefold()).strip()
+    # Preserve Unicode letters so Chinese merchant headers remain distinguishable.
+    return re.sub(r'[^\w]+', ' ', str(value).casefold(), flags=re.UNICODE).replace('_', ' ').strip()
 
 def read_upload(filename: str, content: bytes) -> pd.DataFrame:
     if not isinstance(content, bytes) or len(content) > MAX_UPLOAD_BYTES:
@@ -56,11 +57,11 @@ def detect_columns(columns) -> dict[str, str | None]:
 def dataset_from_frame(frame: pd.DataFrame, mapping: dict[str, str | None]) -> Dataset:
     required = ('order_id', 'order_date', 'product')
     if any(not mapping.get(k) or mapping[k] not in frame.columns for k in required):
-        raise ValidationError('Map Order ID, Order Date, and Product / Title columns.')
+        raise ValidationError('Please choose which column is the Order ID, Order Date, and Product / Title. Tip: download the sample CSV template to see the expected headers.')
     has_unit = bool(mapping.get('unit_price') and mapping['unit_price'] in frame.columns)
     has_total = bool(mapping.get('line_total') and mapping['line_total'] in frame.columns)
     if not has_unit and not has_total:
-        raise ValidationError('Map either Unit Price or Line Total.')
+        raise ValidationError('Please choose a Unit Price or Line Total column. Tip: download the sample CSV template to see the expected headers.')
     if len(frame) < 1 or len(frame) > MAX_ORDERS:
         raise ValidationError(f'Upload must contain 1–{MAX_ORDERS:,} rows.')
     rows = []
@@ -72,10 +73,13 @@ def dataset_from_frame(frame: pd.DataFrame, mapping: dict[str, str | None]) -> D
             dt = pd.to_datetime(row[mapping['order_date']], errors='raise', utc=True).to_pydatetime()
             quantity_value = Decimal(str(row[mapping['quantity']]).strip()) if mapping.get('quantity') and str(row[mapping['quantity']]).strip() else Decimal(1)
             if not quantity_value.is_finite() or quantity_value != quantity_value.to_integral_value():
-                raise ValidationError('Quantity must be a whole number.')
+                raise ValidationError('Quantity must be a whole number, such as 1 or 3.')
             quantity = int(quantity_value)
             if not 1 <= quantity <= 1000: raise ValidationError('Quantity must be between 1 and 1,000.')
-            total_cents = cents(row[mapping['line_total']]) if has_total else cents(row[mapping['unit_price']]) * quantity
+            try:
+                total_cents = cents(row[mapping['line_total']]) if has_total else cents(row[mapping['unit_price']]) * quantity
+            except Exception as exc:
+                raise ValidationError('Price is invalid. Use values like 24.95 or $24.95.') from exc
             unit = int((Decimal(total_cents) / quantity).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
             raw_status = str(row[mapping['status']]).strip().casefold() if mapping.get('status') else 'completed'
             status = {'complete':'completed','fulfilled':'shipped','processing':'paid','refunded':'refunded','canceled':'cancelled'}.get(raw_status, raw_status)
@@ -86,7 +90,7 @@ def dataset_from_frame(frame: pd.DataFrame, mapping: dict[str, str | None]) -> D
     except ValidationError:
         raise
     except Exception as exc:
-        raise ValidationError('One or more rows contain an invalid date, quantity, or price.') from exc
+        raise ValidationError('A row has an invalid date, quantity, or price. Use dates like 2026-12-01, prices like 24.95 or $24.95, and whole-number quantities.') from exc
     product_keys = sorted({(r[2], r[3]) for r in rows})
     products = tuple(Product(i + 1, title, cat, next(r[5] for r in rows if (r[2], r[3]) == (title, cat))) for i, (title, cat) in enumerate(product_keys))
     product_ids = {(p.title, p.category): p.product_id for p in products}

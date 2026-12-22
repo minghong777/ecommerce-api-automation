@@ -8,7 +8,8 @@ import streamlit as st
 from src.api_client import APIError, fetch_products
 from src.config import STATUSES
 from src.demo_data import generate_dataset, offline_products
-from src.metrics import Filters, calculate, daily_sales, filter_dataset, order_rows, status_distribution, top_products, period_comparison, issue_rates, category_breakdown, customer_segments, executive_summary
+from src.metrics import Filters, calculate, daily_sales, filter_dataset, order_rows, status_distribution, top_products, period_comparison, issue_rates, category_breakdown, customer_segments, executive_summary, key_takeaways
+from src.display import display_table
 from src.reports import export_csv, export_excel, export_json, report
 from src.upload import read_upload, detect_columns, dataset_from_frame, sample_csv
 from src.models import ValidationError
@@ -42,11 +43,7 @@ def dollars(value: int) -> str:
 
 
 def display_rows(rows: list[dict]) -> pd.DataFrame:
-    frame = pd.DataFrame(rows)
-    for column in ('unit_price', 'shipping_fee', 'discount_amount', 'gmv', 'refunds', 'net_sales', 'unit_price_at_purchase', 'net_revenue'):
-        if column in frame:
-            frame[column] = frame[column].map(lambda value: f'{value / 100:,.2f}')
-    return frame
+    return display_table(rows)
 
 
 def plot(fig):
@@ -60,7 +57,7 @@ def trend():
     frame = pd.DataFrame(daily_sales(selected, filters))
     frame['USD'] = frame['net_sales'] / 100
     st.subheader('Daily recognized sales')
-    plot(px.area(frame, x='date', y='USD', color_discrete_sequence=['#087f8c'], labels={'date': 'Order date · UTC'}))
+    plot(px.area(frame, x='date', y='USD', color_discrete_sequence=['#087f8c'], labels={'date': 'Order date (UTC)', 'USD':'Recognized sales (USD)'}))
 
 
 def products_chart():
@@ -69,13 +66,13 @@ def products_chart():
     if rows:
         frame = pd.DataFrame(rows).sort_values('net_revenue')
         frame['USD'] = frame['net_revenue'] / 100
-        plot(px.bar(frame, x='USD', y='title', orientation='h', color_discrete_sequence=['#087f8c'], labels={'title': ''}))
+        plot(px.bar(frame, x='USD', y='title', orientation='h', color_discrete_sequence=['#087f8c'], labels={'title': 'Product', 'USD':'Recognized sales (USD)'}))
     else:
         st.info('No recognized product sales match these filters.')
     st.caption('Product revenue is after allocated discounts and excludes shipping.')
 
 st.sidebar.title('CommerceFlow')
-st.sidebar.caption('API automation & sales analytics')
+st.sidebar.caption('Sales insights and shareable reports')
 page = st.sidebar.radio('Workspace', ['Overview', 'API Connection / Data Source', 'Orders Explorer', 'Sales Analytics', 'Report Export', 'Google Sheets Integration'])
 st.sidebar.divider()
 source = st.session_state.get('source', 'Bundled fictional products · offline')
@@ -86,7 +83,7 @@ data = st.session_state.get('uploaded_dataset') or dataset(products)
 first = min(o.order_date.date() for o in data.orders)
 last = max(o.order_date.date() for o in data.orders)
 st.sidebar.subheader('Report filters')
-st.sidebar.caption('Applied to all KPIs, charts, orders, and exports.')
+st.sidebar.caption('Applied across every workspace and report. Dates use UTC (Coordinated Universal Time).')
 start = st.sidebar.date_input('Start date · UTC', first, min_value=first, max_value=last)
 end = st.sidebar.date_input('End date · UTC', last, min_value=first, max_value=last)
 statuses = st.sidebar.multiselect('Order statuses', STATUSES, default=list(STATUSES))
@@ -102,29 +99,37 @@ if st.session_state.get('uploaded_dataset') is not None:
     st.sidebar.success('Merchant upload is active')
     if st.sidebar.button('Reset to demo dataset', width='stretch'):
         st.session_state.pop('uploaded_dataset', None)
+        st.session_state.pop('source_notice', None)
+        st.session_state.pop('upload_file_signature', None)
         st.session_state.update(source='Bundled fictional products · offline', products=offline_products())
         st.rerun()
 st.sidebar.info((data_label + '\n\nUploaded orders remain in this Streamlit session only. Currency: USD.') if is_upload else 'DEMO / SYNTHETIC DATA\n\nAll customers, orders, and revenue are fictional. Currency: USD.')
-st.markdown('<div class="hero"><div class="eyebrow">INDEPENDENT PORTFOLIO PROJECT</div><h1 style="color:white;font-size:2rem;margin:8px 0">E-commerce API Automation & Sales Dashboard</h1><p>From product API to normalized orders, reliable metrics, and ready-to-use reports.</p></div>', unsafe_allow_html=True)
+st.markdown('<div class="hero"><div class="eyebrow">INDEPENDENT PORTFOLIO PROJECT</div><h1 style="color:white;font-size:2rem;margin:8px 0">E-commerce Sales & Operations Dashboard</h1><p>Help your team understand sales, spot order issues, and share clear reports from one workspace.</p></div>', unsafe_allow_html=True)
+st.markdown('**How to use this demo:** 1. Choose demo data or upload orders, then set sidebar filters. 2. Review Overview insights. 3. Download or preview reports.')
 st.caption(f'{data_label} · {source} · {start} → {end} UTC')
 st.header(page)
+descriptions = {'Overview':'A quick view of sales, customer activity, and operational signals.', 'API Connection / Data Source':'Choose demo products or load your own order file.', 'Orders Explorer':'Find an order and review its items.', 'Sales Analytics':'Explore sales, products, categories, and customer groups.', 'Report Export':'Download the report for the current filters.', 'Google Sheets Integration':'Preview a report prepared for Google Sheets; this page does not write to Sheets.'}
+st.caption(descriptions[page])
 if not selected.orders:
-    st.info('No orders match the current filters. Charts and exports reflect the empty selection.')
+    st.info('No orders match these filters. Try widening the date range, choosing more statuses, or clearing part of the order ID search.')
 
 if page == 'Overview':
     comp = period_comparison(selected, filters)
     cards = st.columns(4)
-    cards[0].metric('Recognized sales', dollars(kpis['net_sales']), f"{comp['sales_delta_pct']:+.2f}% vs prior")
-    cards[1].metric('Paid orders', str(kpis['paid_order_count']), f"{comp['paid_orders_delta_pct']:+.2f}% vs prior")
-    cards[2].metric('Average order value', dollars(kpis['average_order_value']), f"{comp['aov_delta_pct']:+.2f}% vs prior")
-    cards[3].metric('Units sold', str(kpis['units_sold']))
+    window = f"{comp['current_start']}–{comp['current_end']} vs {comp['prior_start']}–{comp['prior_end']}"
+    cards[0].metric('Recognized sales', dollars(kpis['net_sales']), f"{comp['sales_delta_pct']:+.2f}% vs prior", help=f'Paid, shipped, and completed orders, including shipping and less discounts. Comparison: current {comp["current_start"]} to {comp["current_end"]}; prior {comp["prior_start"]} to {comp["prior_end"]}.')
+    cards[1].metric('Paid orders', f"{kpis['paid_order_count']:,}", f"{comp['paid_orders_delta_pct']:+.2f}% vs prior", help=f'Orders with paid, shipped, or completed status. “Vs prior” compares {window}.')
+    cards[2].metric('Average order value', dollars(kpis['average_order_value']), f"{comp['aov_delta_pct']:+.2f}% vs prior", help=f'Recognized sales divided by paid orders. “Vs prior” compares {window}.')
+    cards[3].metric('Units sold', f"{kpis['units_sold']:,}", help='Total item quantity in paid, shipped, and completed orders.')
     st.caption('Paid orders include paid, shipped, and completed. Recognized sales include shipping; pending, cancelled, and fully refunded orders contribute zero.')
     issues = issue_rates(selected)
     extra = st.columns(3)
-    extra[0].metric('Refund rate', f"{issues['refund_rate']:.2f}%")
-    extra[1].metric('Cancellation rate', f"{issues['cancellation_rate']:.2f}%")
-    extra[2].metric('Issue rate', f"{issues['issue_rate']:.2f}%")
-    st.subheader('Executive / Client Operations Summary')
+    extra[0].metric('Refund rate', f"{issues['refund_rate']:.2f}%", help='Share of selected orders that were fully refunded. A rising rate can point to product, delivery, or expectation problems.')
+    extra[1].metric('Cancellation rate', f"{issues['cancellation_rate']:.2f}%", help='Share of selected orders that were cancelled before completion.')
+    extra[2].metric('Issue rate', f"{issues['issue_rate']:.2f}%", help='Share of selected orders that were refunded or cancelled.')
+    st.subheader('Key takeaways')
+    for takeaway in key_takeaways(selected, filters): st.write('• ' + takeaway)
+    st.subheader('Operations update')
     st.text_area('Copyable stakeholder update', executive_summary(selected, filters), height=180, label_visibility='collapsed')
     left, right = st.columns([1.2, 1])
     with left: trend()
@@ -135,22 +140,39 @@ elif page == 'API Connection / Data Source':
     st.subheader('Use your own orders')
     st.write('Upload CSV or Excel orders to make that dataset active across the whole workspace. Currency amounts are interpreted as USD.')
     st.download_button('Download sample CSV template', sample_csv(), 'commerceflow_orders_template.csv', 'text/csv', on_click='ignore')
+    if st.button('Try with sample data', type='primary'):
+        try:
+            frame = read_upload('commerceflow_orders_template.csv', sample_csv().encode('utf-8'))
+            new_data = dataset_from_frame(frame, detect_columns(frame.columns))
+            st.session_state.update(uploaded_dataset=new_data, products=new_data.products,
+                                    source='Bundled sample order template', source_notice='Sample orders loaded. Explore them in every workspace.')
+            st.session_state.pop('upload_file_signature', None)
+            st.rerun()
+        except ValidationError as error: st.error(str(error))
     uploaded = st.file_uploader('Upload orders file · CSV or XLSX · max 10 MB', type=['csv','xlsx'])
     if uploaded is not None:
         try:
-            frame = read_upload(uploaded.name, uploaded.getvalue())
+            content = uploaded.getvalue()
+            signature = (uploaded.name, hash(content))
+            if st.session_state.get('upload_file_signature') != signature:
+                for field in ('order_id','order_date','product','category','quantity','unit_price','line_total','status','customer'):
+                    st.session_state.pop('upload_map_'+field, None)
+                st.session_state['upload_file_signature'] = signature
+            frame = read_upload(uploaded.name, content)
             if len(frame) > 5000: raise ValidationError('Upload exceeds the 5,000 row limit.')
+            if frame.empty: raise ValidationError('This file has headers but no order rows. Add at least one row and upload it again.')
             guesses = detect_columns(frame.columns)
             st.caption(f'{len(frame):,} rows detected. Confirm column mapping, then apply.')
             fields = ('order_id','order_date','product','category','quantity','unit_price','line_total','status','customer')
             labels = {'order_id':'Order ID','order_date':'Order Date','product':'Product / Title','category':'Category (optional)','quantity':'Quantity (optional)','unit_price':'Unit Price','line_total':'Line Total','status':'Order Status (optional)','customer':'Customer (optional)'}
-            options = [None] + list(frame.columns)
+            options = ['(Choose a column)'] + list(frame.columns)
             mapping = {}
             cols = st.columns(3)
             for index, field in enumerate(fields):
                 default = guesses.get(field)
                 ix = options.index(default) if default in options else 0
                 mapping[field] = cols[index % 3].selectbox(labels[field], options, index=ix, key='upload_map_'+field)
+                if mapping[field] == '(Choose a column)': mapping[field] = None
             if st.button('Apply uploaded orders', type='primary'):
                 try:
                     new_data = dataset_from_frame(frame, mapping)
@@ -162,7 +184,7 @@ elif page == 'API Connection / Data Source':
     if st.session_state.get('uploaded_dataset') is not None:
         st.success(f"Active upload: {len(data.orders):,} orders")
         if st.button('Reset to demo dataset'):
-            st.session_state.pop('uploaded_dataset', None); st.session_state.update(source='Bundled fictional products · offline', products=offline_products()); st.rerun()
+            st.session_state.pop('uploaded_dataset', None); st.session_state.pop('source_notice', None); st.session_state.pop('upload_file_signature', None); st.session_state.update(source='Bundled fictional products · offline', products=offline_products()); st.rerun()
     st.divider()
     st.subheader('Product catalog source')
     st.write('Retrieve public product metadata from DummyJSON, then generate fictional commerce records. The API does not provide this dashboard’s orders or revenue.')
@@ -193,12 +215,12 @@ elif page == 'API Connection / Data Source':
     st.write(f'**Active source:** {source}')
     st.metric('Active product records', len(products))
     if info:
-        st.caption(f'Last successful API request: {info["timestamp"]} · {info["requests"]} HTTP attempts · {len(products)} retail products loaded · {info["excluded"]} excluded from {info["total"]} raw catalog products. Responses cached for 15 minutes; at most 500 raw products are fetched.')
+        st.caption(f'Last successful request: {info["timestamp"]} UTC · {info["requests"]} requests · {len(products)} retail products loaded · {info["excluded"]} excluded from {info["total"]} catalog products. Responses are cached for 15 minutes; at most 500 products are fetched.')
     else:
         st.caption('API request status: Not requested. Bundled fictional catalog is active.')
     if 'last_fetch_error' in st.session_state:
         st.warning('Last failed API attempt: ' + st.session_state['last_fetch_error'])
-    st.caption('Switching catalogs deterministically regenerates synthetic orders against the selected products. Fetch timestamp is the actual cached retrieval time.')
+    st.caption('Changing the product catalog creates a new set of sample orders using those products. The fetch time shows when the cached catalog was retrieved.')
     st.dataframe(display_rows([asdict(p) for p in products]), hide_index=True, width='stretch')
 elif page == 'Orders Explorer':
     st.write('Use the shared sidebar filters to search and narrow every report.')
@@ -218,21 +240,21 @@ elif page == 'Sales Analytics':
     with a: products_chart()
     with b:
         st.subheader('Order status distribution')
-        plot(px.bar(pd.DataFrame(status_distribution(selected)), x='status', y='orders'))
+        plot(px.bar(pd.DataFrame(status_distribution(selected)), x='status', y='orders',
+                    labels={'status':'Order status','orders':'Orders'}, title='Orders by status'))
     a, b = st.columns(2)
     with a:
         st.subheader('Category performance')
         cats = category_breakdown(selected)
         if cats:
-            cf = pd.DataFrame(cats); cf['USD'] = cf['net_revenue'] / 100
+            cf = pd.DataFrame(cats); cf['category'] = cf['category'].str.title(); cf['USD'] = cf['net_revenue'] / 100
             st.dataframe(display_rows(cats), hide_index=True, width='stretch')
-            plot(px.bar(cf, x='category', y='USD', labels={'USD':'Recognized merchandise revenue · USD'}))
+            plot(px.bar(cf, x='category', y='USD', labels={'category':'Category','USD':'Recognized sales (USD)'}, title='Recognized sales by category'))
         else: st.info('No recognized category sales for this selection.')
     with b:
         st.subheader('Customer segments')
         segments = customer_segments(selected)
-        for row in segments: row['revenue'] = dollars(row['revenue'])
-        st.dataframe(pd.DataFrame(segments), hide_index=True, width='stretch')
+        st.dataframe(display_table(segments), hide_index=True, width='stretch')
     st.subheader('Financial reconciliation · USD')
     st.dataframe(pd.DataFrame([{'Metric': key.replace('_', ' ').title(), 'Value': dollars(kpis[key])} for key in
                               ['gmv', 'paid_gmv', 'discounts', 'shipping_fees', 'refunds', 'cancelled_gmv', 'net_sales']]), hide_index=True, width='stretch')
@@ -252,7 +274,7 @@ elif page == 'Report Export':
 elif page == 'Google Sheets Integration':
     from src.sheets_auth import credential_status
     from src.sheets import SheetTargets, build_plan
-    st.subheader('Google Sheets report synchronization')
+    st.subheader('Google Sheets report preview')
     st.write('**Credential status:** ' + credential_status())
     st.caption('Configured does not mean authenticated. No Google request has been made by this page.')
     st.info('Public demo safety: this page only previews reports. Authorized writes run through the standalone CLI on a trusted machine; no credential upload or shared write button is exposed.')
@@ -276,12 +298,13 @@ elif page == 'Google Sheets Integration':
                 rows = table.get('preview', [])
                 if rows:
                     headers = rows[0]
-                    st.dataframe(pd.DataFrame(rows[1:], columns=headers), hide_index=True, width='stretch')
-        with st.expander('Raw dry-run JSON payload'):
+                    st.dataframe(display_table(pd.DataFrame(rows[1:], columns=headers)), hide_index=True, width='stretch')
+        with st.expander('Technical details: structured preview payload'):
             st.json(preview)
     except ValueError as error:
         st.error(str(error))
-    st.code('.venv/bin/python -m src.automation --dry-run', language='bash')
-    st.caption('Synchronization replaces the complete report snapshot in dedicated app-owned tabs, requires explicit replacement consent on reruns, and refuses existing unmanaged tabs. See README for authorization and scheduling.')
+    with st.expander('Technical details: private synchronization'):
+        st.code('.venv/bin/python -m src.automation --dry-run', language='bash')
+        st.caption('Private synchronization replaces the complete report snapshot in dedicated app-owned tabs, requires explicit replacement consent on reruns, and refuses existing unmanaged tabs.')
 st.divider()
 st.caption(('Merchant-provided data · held in the current session only' if is_upload else 'Independent portfolio demonstration · DEMO / SYNTHETIC DATA · No real customer records or client engagement'))
